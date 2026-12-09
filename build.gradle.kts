@@ -1,6 +1,6 @@
 plugins {
-    id("com.android.application")
-    kotlin("android")
+    id("com.android.application") version "7.0.4"  // Убедитесь, что версия актуальна
+    kotlin("android") version "1.5.31"
 }
 
 android {
