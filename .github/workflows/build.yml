@@ -1,0 +1,40 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build Android APK
+        run: |
+          GW=$(find . -name gradlew -not -path "*/.git/*" | head -1)
+          if [ -n "$GW" ]; then
+            cd "$(dirname "$GW")"
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon
+          else
+            SETTINGS=$(find . -name settings.gradle -o -name settings.gradle.kts | head -1)
+            if [ -z "$SETTINGS" ]; then echo "Gradle settings file not found"; exit 1; fi
+            cd "$(dirname "$SETTINGS")"
+            gradle wrapper --gradle-version 8.7
+            ./gradlew assembleDebug --no-daemon
+          fi
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          APK=$(find . -path "*/build/outputs/apk/*/*.apk" -not -path "*/.git/*" | head -1)
+          if [ -z "$APK" ]; then echo "APK output not found"; find . -name "*.apk"; exit 1; fi
+          gh release create "build-${{ github.run_number }}" "$APK#app-debug.apk" --title "APK build ${{ github.run_number }}" --notes "Built by Glass AI GitHub Actions"
